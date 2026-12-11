@@ -44,6 +44,8 @@ type JSONFlowRecord struct {
 	WanInterfaceDescription string  `json:"wan_interface_description,omitempty"`
 	ClientMAC               string  `json:"client_mac,omitempty"`
 	ServerMAC               string  `json:"server_mac,omitempty"`
+	WirelessID              string  `json:"wireless_id,omitempty"`
+	WirelessStation         string  `json:"wireless_station,omitempty"`
 	WanIP                   string  `json:"wan_ip,omitempty"`
 	LanIP                   string  `json:"lan_ip,omitempty"`
 	WanL4Port               uint16  `json:"wan_l4_port,omitempty"`

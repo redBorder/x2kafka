@@ -202,3 +202,49 @@ func TestApplicationIDNameAndJA4(t *testing.T) {
 		t.Errorf("expected HTTPUserAgent 'Mozilla/5.0', got %q", uaRecs[0].HTTPUserAgent)
 	}
 }
+
+func TestCiscoWLCWirelessIEs(t *testing.T) {
+	fields := []ipfixTestField{
+		{id: IE_STA_MAC_ADDRESS, value: []byte{0xee, 0x1d, 0x31, 0x77, 0xaf, 0x15}},
+		{id: IE_STA_IPV4_ADDRESS, value: []byte{10, 1, 10, 39}},
+		{id: IE_APPLICATION_ID, value: []byte{13, 0, 0x02, 0x08}},
+		{id: IE_WLAN_SSID, value: padded("GUEST", 32)},
+		{id: IE_WTP_MAC_ADDRESS, value: []byte{0xdc, 0x8c, 0x37, 0x3d, 0x30, 0x00}},
+	}
+
+	p := NewFlowParser(&ParserConfig{})
+	recs, err := p.Parse(buildIPFIX(fields), "10.1.50.60")
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("Parse: err=%v records=%d", err, len(recs))
+	}
+	r := recs[0]
+
+	if r.LanIP != "10.1.10.39" {
+		t.Errorf("expected LanIP '10.1.10.39', got %q", r.LanIP)
+	}
+	if r.ClientMAC != "ee:1d:31:77:af:15" {
+		t.Errorf("expected ClientMAC 'ee:1d:31:77:af:15', got %q", r.ClientMAC)
+	}
+	if r.WirelessID != "GUEST" {
+		t.Errorf("expected WirelessID 'GUEST', got %q", r.WirelessID)
+	}
+	if r.WirelessStation != "dc:8c:37:3d:30:00" {
+		t.Errorf("expected WirelessStation 'dc:8c:37:3d:30:00', got %q", r.WirelessStation)
+	}
+
+	rawJSON, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	s := string(rawJSON)
+	for _, want := range []string{
+		`"lan_ip":"10.1.10.39"`,
+		`"client_mac":"ee:1d:31:77:af:15"`,
+		`"wireless_id":"GUEST"`,
+		`"wireless_station":"dc:8c:37:3d:30:00"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("expected JSON to contain %s, got %s", want, s)
+		}
+	}
+}
