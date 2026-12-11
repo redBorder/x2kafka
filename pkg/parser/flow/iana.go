@@ -47,6 +47,7 @@ const (
 	IE_APPLICATION_ID             = 95
 	IE_APPLICATION_NAME           = 96
 	IE_FLOW_END_REASON            = 136
+	IE_WLAN_SSID                  = 147
 	IE_FLOW_START_SECONDS         = 150
 	IE_FLOW_END_SECONDS           = 151
 	IE_TCP_CONTROL_BITS_IPFIX     = 183
@@ -57,6 +58,9 @@ const (
 	IE_BIFLOW_DIRECTION           = 239
 	IE_DOT1Q_VLAN_ID              = 243
 	IE_POST_DOT1Q_VLAN_ID         = 254
+	IE_STA_MAC_ADDRESS            = 365
+	IE_STA_IPV4_ADDRESS           = 366
+	IE_WTP_MAC_ADDRESS            = 367
 	IE_HTTP_HOST_NAME_IPFIX       = 456
 	IE_HTTP_USER_AGENT_IPFIX      = 468
 
@@ -207,6 +211,20 @@ func applyFieldToRecord(rec *JSONFlowRecord, spec FieldSpec, val []byte, spanPor
 			rec.LanIP = decodeIP(val)
 			if spec.TypeID == IE_SOURCE_IPV6_ADDRESS {
 				rec.IPProtocolVersion = 6
+			}
+		case IE_STA_IPV4_ADDRESS:
+			if rec.LanIP == "" {
+				rec.LanIP = decodeIP(val)
+			}
+		case IE_STA_MAC_ADDRESS:
+			if rec.ClientMAC == "" {
+				rec.ClientMAC = decodeMAC(val)
+			}
+		case IE_WTP_MAC_ADDRESS:
+			rec.WirelessStation = decodeMAC(val)
+		case IE_WLAN_SSID:
+			if s := bytes.TrimRight(val, "\x00"); isPrintableASCII(s) {
+				rec.WirelessID = string(s)
 			}
 		case IE_DESTINATION_IPV4_ADDRESS, IE_DESTINATION_IPV6_ADDRESS:
 			rec.WanIP = decodeIP(val)
