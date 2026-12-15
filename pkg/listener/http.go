@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -28,6 +27,7 @@ type HTTPListener struct {
 	cfg      config.ListenerConfig
 	decoder  *decoder.Decoder
 	ipFilter *security.IPFilter
+	access   *httpAccess
 	server   *http.Server
 	wg       sync.WaitGroup
 	ctx      context.Context
@@ -35,11 +35,13 @@ type HTTPListener struct {
 }
 
 func NewHTTPListener(cfg config.ListenerConfig) *HTTPListener {
-	return &HTTPListener{
+	h := &HTTPListener{
 		cfg:      cfg,
 		decoder:  decoder.NewDecoder(),
 		ipFilter: security.NewIPFilter(cfg.AllowedIPs, cfg.BlacklistIPs),
 	}
+	h.access = newHTTPAccess(h.Name(), cfg)
+	return h
 }
 
 func (h *HTTPListener) Name() string {
@@ -95,10 +97,7 @@ func (h *HTTPListener) Start(ctx context.Context, msgChan chan<- *kafka.Message)
 }
 
 func (h *HTTPListener) handleRequest(w http.ResponseWriter, r *http.Request, msgChan chan<- *kafka.Message) {
-	srcAddr := r.RemoteAddr
-	if host, _, err := net.SplitHostPort(srcAddr); err == nil {
-		srcAddr = host
-	}
+	srcAddr := h.access.clientIP(r)
 
 	if !h.ipFilter.IsAllowed(srcAddr) {
 		stats.IncListenerError(h.Name())
@@ -109,6 +108,16 @@ func (h *HTTPListener) handleRequest(w http.ResponseWriter, r *http.Request, msg
 	if r.Method != http.MethodPost && r.Method != http.MethodPut {
 		stats.IncListenerError(h.Name())
 		http.Error(w, "Only POST and PUT methods are allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Sensor and topic from the URL path
+	// e.g. /rbdata/bd2fe2c3-d0ff-4c27-aef9-122b698239b9/rb_flow or /rb_flow
+	pathSensorUUID, pathTopic := parseHTTPPath(r.URL.Path)
+	if !h.access.allow(pathSensorUUID, pathTopic, srcAddr) {
+		// Discard the body so that the client reads the 403 instead of a connection reset
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, int64(h.cfg.MaxMsgSize)))
+		http.Error(w, "Forbidden: sensor or topic not allowed", http.StatusForbidden)
 		return
 	}
 
@@ -154,23 +163,6 @@ func (h *HTTPListener) handleRequest(w http.ResponseWriter, r *http.Request, msg
 	}
 
 	stats.IncMessagesReceived(h.Name(), len(body))
-
-	// Extract dynamic topic and sensor_uuid from URL path
-	// e.g. /rbdata/bd2fe2c3-d0ff-4c27-aef9-122b698239b9/rb_flow or /rb_flow
-	urlPath := strings.Trim(r.URL.Path, "/")
-	pathParts := strings.Split(urlPath, "/")
-
-	pathTopic := ""
-	pathSensorUUID := ""
-
-	if len(pathParts) >= 3 && pathParts[0] == "rbdata" {
-		pathSensorUUID = pathParts[1]
-		pathTopic = pathParts[2]
-	} else if len(pathParts) == 1 && pathParts[0] != "" && pathParts[0] != "rb_http2k" {
-		pathTopic = pathParts[0]
-	} else if len(pathParts) == 2 && pathParts[0] == "rbdata" {
-		pathSensorUUID = pathParts[1]
-	}
 
 	bodyTrimmed := bytes.TrimSpace(body)
 	if len(bodyTrimmed) > 0 {
