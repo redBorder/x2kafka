@@ -16,6 +16,7 @@ type ListenerStats struct {
 	BytesReceived    int64  `json:"bytes_received"`
 	LastMessageTime  int64  `json:"last_message_timestamp_ms"`
 	ErrorCount       int64  `json:"error_count"`
+	RejectedCount    int64  `json:"rejected_count"` // requests denied by sensor or topic, also in log only mode
 }
 
 type Stats struct {
@@ -77,6 +78,17 @@ func IncListenerError(listenerName string) {
 	}
 }
 
+// IncListenerRejected counts a request denied by the access rules of a listener.
+func IncListenerRejected(listenerName string) {
+	listenerMu.RLock()
+	ls, ok := listenerStatsMap[listenerName]
+	listenerMu.RUnlock()
+
+	if ok && ls != nil {
+		atomic.AddInt64(&ls.RejectedCount, 1)
+	}
+}
+
 func IncMessagesSentKafka(byteCount int) {
 	atomic.AddInt64(&messagesSentKafka, 1)
 	atomic.AddInt64(&bytesSentKafka, int64(byteCount))
@@ -106,6 +118,7 @@ func GetStats() Stats {
 				BytesReceived:    atomic.LoadInt64(&ls.BytesReceived),
 				LastMessageTime:  atomic.LoadInt64(&ls.LastMessageTime),
 				ErrorCount:       atomic.LoadInt64(&ls.ErrorCount),
+				RejectedCount:    atomic.LoadInt64(&ls.RejectedCount),
 			})
 		}
 	}
