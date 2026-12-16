@@ -100,3 +100,20 @@ func (f *IPFilter) IsAllowed(ipStr string) bool {
 
 	return true
 }
+
+// ParseNets converts single IPs and CIDR blocks to networks, skipping invalid entries.
+func ParseNets(items []string) []*net.IPNet {
+	var nets []*net.IPNet
+	for _, item := range items {
+		item = strings.TrimSpace(item)
+		if _, cidr, err := net.ParseCIDR(item); err == nil {
+			nets = append(nets, cidr)
+		} else if ip := net.ParseIP(item); ip != nil {
+			if v4 := ip.To4(); v4 != nil {
+				ip = v4
+			}
+			nets = append(nets, &net.IPNet{IP: ip, Mask: net.CIDRMask(len(ip)*8, len(ip)*8)})
+		}
+	}
+	return nets
+}

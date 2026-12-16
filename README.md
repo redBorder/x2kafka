@@ -81,6 +81,26 @@ This repository provides two high-performance streaming daemons for the redBorde
 
 ---
 
+### HTTP sensor and topic validation
+
+By default an HTTP listener accepts any sensor UUID and any topic in `/rbdata/<sensor_uuid>/<topic>`. These per-listener options restrict it (see [`configs_example/x2kafka_http2k.json`](configs_example/x2kafka_http2k.json)):
+
+| Option | Effect |
+|:---|:---|
+| `reject_unknown_sensors` | `403` when the UUID of the URL is missing or is not a key of `enrichment_map`, which must be keyed by `sensor_uuid`. |
+| `allowed_topics` | `403` when the topic of the URL is missing or is not in the list. Empty allows any topic. |
+| `reject_log_only` | Logs and counts what the two options above would reject, but accepts it. Useful to find missing sensors or topics before enforcing. |
+| `trusted_proxies` | IPs / CIDR blocks whose `X-Real-IP` / `X-Forwarded-For` are used as client address for `allowed_ips`, `blacklist_ips` and `source_addr`. |
+
+Denied requests never reach Kafka and are counted per listener in `rejected_count` (`/stats`), also in log only mode. Each sensor and topic is logged at most once per minute.
+
+Only the URL is checked: a `sensor_uuid` inside the events is accepted as is, because proxies forward events of their child sensors. The UUID is not a secret, so this is not client authentication.
+
+> [!IMPORTANT]
+> `kafka2x` with `"retries": -1` retries a `403` forever, blocking its workers. `allowed_topics` must include every topic the senders consume.
+
+---
+
 ## Configuration
 
 ### 1. `x2kafka` Ingress Config (`/etc/x2kafka/config.json`)

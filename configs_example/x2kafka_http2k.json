@@ -18,6 +18,12 @@
       "bind": "0.0.0.0",
       "port": 7980,
       "mode": "json",
+      "reject_unknown_sensors": true,
+      "allowed_topics": [
+        "rb_event", "rb_flow", "rb_loc", "rb_monitor", "rb_nmsp", "rb_radius",
+        "rb_scanner", "rb_state", "rb_trap", "rb_vault", "sflow"
+      ],
+      "trusted_proxies": ["127.0.0.1"],
       "enrichment_key": "sensor_uuid",
       "enrichment_map": {
         "bd2fe2c3-d0ff-4c27-aef9-122b698239b9": {
