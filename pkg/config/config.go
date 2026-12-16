@@ -79,6 +79,10 @@ type ListenerConfig struct {
 	CEFExtract           bool                              `json:"cef_extract,omitempty"`           // Auto-extract CEF fields
 	SchemaStandardization bool                             `json:"schema_standardization,omitempty"`// Normalize keys (src/srcip -> src_ip, etc.)
 	RegexPatterns        []string                          `json:"regex_patterns,omitempty"`        // Named regex extraction patterns
+	RejectUnknownSensors bool                              `json:"reject_unknown_sensors,omitempty"` // http: 403 when the sensor UUID of the URL is missing or not a key of enrichment_map
+	AllowedTopics        []string                          `json:"allowed_topics,omitempty"`        // http: 403 when the topic of the URL is missing or not in this list (empty allows any)
+	RejectLogOnly        bool                              `json:"reject_log_only,omitempty"`       // http: count and log the requests the two options above deny, but accept them
+	TrustedProxies       []string                          `json:"trusted_proxies,omitempty"`       // http: IPs / CIDR blocks whose X-Real-IP and X-Forwarded-For headers are honoured
 	MaxMsgSize           int                               `json:"max_msg_size,omitempty"`
 	SocketBufferBytes    int                               `json:"socket_buffer_bytes,omitempty"`
 	ExcludeFields        []string                          `json:"exclude_fields,omitempty"`        // Flow fields to omit from JSON output
