@@ -1,6 +1,11 @@
 x2kafka CHANGELOG
 ===============
 
+## 2.1.0
+
+  - Juan Soto
+    - [f65ad19] Improvement #27278: http2k rejects unknown sensor UUIDs and unauthorized topics (#7)
+
 ## 2.0.1
   - Nils Verschaeve
     - [668d975] Bug #27307: Trim NUL padding before checking NetFlow/IPFIX string fields
