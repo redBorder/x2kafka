@@ -508,6 +508,8 @@ Supports both JSON and legacy YAML format:
 }
 ```
 
+To verify a server certificate signed by a private CA, set `"ca_file": "/path/to/ca.crt"` in the `http` section. Only the CAs of that file are trusted then, and `kafka2x` does not start if the file is not valid. It has no effect with `"insecure": true`.
+
 ---
 
 ## CLI Usage & Monitoring

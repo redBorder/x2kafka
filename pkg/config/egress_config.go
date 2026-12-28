@@ -104,6 +104,9 @@ func parseLegacyK2HTTPYaml(raw map[string]interface{}, cfg *EgressConfig) {
 		if insec, ok := hMap["insecure"].(bool); ok {
 			cfg.HTTP.Insecure = insec
 		}
+		if ca, ok := hMap["ca_file"].(string); ok {
+			cfg.HTTP.CAFile = ca
+		}
 	}
 
 	if pMap, ok := raw["pipeline"].(map[string]interface{}); ok {

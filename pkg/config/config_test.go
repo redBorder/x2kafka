@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -237,3 +238,24 @@ func TestLoadEgressConfig(t *testing.T) {
 	}
 }
 
+
+func TestLoadEgressConfigCAFile(t *testing.T) {
+	configs := map[string]string{
+		"config.json": `{"kafka": {"brokers": ["k:9092"], "topics": ["t"]}, "http": {"url": "https://h", "ca_file": "/ca.crt"}}`,
+		"config.yml":  "kafka:\n  brokers: [\"k:9092\"]\n  topics: [t]\nhttp:\n  url: https://h\n  ca_file: /ca.crt\n",
+		"legacy.yml":  "kafka:\n  broker: k:9092\n  consumergroup: g\n  topics: [t]\nhttp:\n  url: https://h\n  ca_file: /ca.crt\n",
+	}
+	for name, content := range configs {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := LoadEgressConfig(path)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if cfg.HTTP.CAFile != "/ca.crt" {
+			t.Errorf("%s: expected ca_file /ca.crt, got %q", name, cfg.HTTP.CAFile)
+		}
+	}
+}
