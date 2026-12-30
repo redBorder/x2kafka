@@ -26,6 +26,7 @@ http:
   framing: "newline"          # Options: "newline", "concatenated", "json_array"
   compression: "gzip"         # Options: "none", "gzip", "zlib", "deflate"
   insecure: false
+  # ca_file: "/etc/redborder/manager-ca.crt"  # Only trust these CAs (default: the CAs of the system)
   timeout: "15s"
   headers:
     Content-Type: "application/json"

@@ -7,10 +7,12 @@ import (
 	"compress/zlib"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -22,6 +24,7 @@ type HTTPConfig struct {
 	Compression  string            `json:"compression,omitempty" yaml:"compression,omitempty"` // "none", "gzip", "zlib", "deflate"
 	Framing      string            `json:"framing,omitempty" yaml:"framing,omitempty"`         // "newline" (\n separated), "concatenated" ({}{}), or "json_array" ([{},{}])
 	Insecure     bool              `json:"insecure,omitempty" yaml:"insecure,omitempty"`
+	CAFile       string            `json:"ca_file,omitempty" yaml:"ca_file,omitempty"` // PEM file with the only trusted CAs, the ones of the system by default
 	Timeout      string            `json:"timeout,omitempty" yaml:"timeout,omitempty"`
 	Headers      map[string]string `json:"headers,omitempty" yaml:"headers,omitempty"`
 	MaxIdleConns int               `json:"max_idle_conns,omitempty" yaml:"max_idle_conns,omitempty"`
@@ -58,6 +61,18 @@ func NewHTTPSender(cfg HTTPConfig) (*HTTPSender, error) {
 		cfg.Framing = "newline"
 	}
 
+	tlsConfig := &tls.Config{InsecureSkipVerify: cfg.Insecure}
+	if cfg.CAFile != "" && !cfg.Insecure {
+		pem, err := os.ReadFile(cfg.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read HTTP ca_file: %w", err)
+		}
+		tlsConfig.RootCAs = x509.NewCertPool()
+		if !tlsConfig.RootCAs.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("no certificates found in HTTP ca_file %s", cfg.CAFile)
+		}
+	}
+
 	transport := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -68,9 +83,7 @@ func NewHTTPSender(cfg HTTPConfig) (*HTTPSender, error) {
 		MaxIdleConnsPerHost: cfg.MaxIdleConns,
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
-		TLSClientConfig: &tls.Config{
-			InsecureSkipVerify: cfg.Insecure,
-		},
+		TLSClientConfig:     tlsConfig,
 	}
 
 	client := &http.Client{
